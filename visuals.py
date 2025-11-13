@@ -1,0 +1,390 @@
+import tkinter as tk
+from tkinter import font as tkfont
+import game_data as gd
+from typing import Literal
+
+markers_list = []
+canvas = None
+
+
+
+class FootballField(tk.Canvas):
+    def __init__(self, master, **kwargs):
+        super().__init__(master, **kwargs)
+        self.logical_length = 120.0
+        self.logical_width = 53
+        self.background_color = "#274026"
+        self.turf_stripe_light = "#2f7b2f"
+        self.turf_stripe_dark = "#256025"
+        self.sideline_color = "white"
+        self.hash_color = "white"
+        self.yard_line_color = "white"
+        self.endzone_colors = ("#0039a6", "#a60000")
+        self.number_color = "white"
+
+        self.bind("<Configure>", self.on_resize)
+        self.draw_field(self.winfo_reqwidth() or 600, self.winfo_reqheight() or 800)
+
+    def on_resize(self, event):
+        self.delete("all")
+        global markers_list
+        markers_list = []  # Clear existing markers on resize
+        self.draw_field(event.width, event.height)
+
+    def draw_field(self, width, height):
+        self.configure(bg="gray10")
+        self.delete("all")
+
+        pad = 2  # minimal margin around the field
+        avail_w = max(100, width - 2 * pad)
+        avail_h = max(200, height - 2 * pad)
+
+        aspect = self.logical_length / self.logical_width
+        fh = avail_h
+        fw = fh / aspect
+        if fw > avail_w:
+            fw = avail_w
+            fh = fw * aspect
+
+        x0 = (width - fw) / 2
+        y0 = (height - fh) / 2
+        x1 = x0 + fw
+        y1 = y0 + fh
+
+        self.create_rectangle(x0, y0, x1, y1, fill=self.background_color, width=0)
+
+        def yard_to_y(yard):
+            frac = yard / self.logical_length
+            return y0 + frac * fh
+
+        stripe_count = 11
+        for i in range(1, stripe_count):
+            sy0 = yard_to_y(i * 10)
+            sy1 = yard_to_y((i + 1) * 10)
+            color = self.turf_stripe_light if i % 2 == 0 else self.turf_stripe_dark
+            self.create_rectangle(x0, sy0, x1, sy1, fill=color, width=0)
+
+        sideline_inset = fw * 0.03
+        field_inner_x0 = x0 + sideline_inset
+        field_inner_x1 = x1 - sideline_inset
+        field_inner_y0 = y0 + sideline_inset
+        field_inner_y1 = y1 - sideline_inset
+
+        self.create_rectangle(field_inner_x0, field_inner_y0, field_inner_x1, field_inner_y1,
+                              outline=self.sideline_color, width=max(2, fw * 0.007))
+
+        ez_height = (10.0 / self.logical_length) * fh
+        self.create_rectangle(field_inner_x0, field_inner_y0,
+                              field_inner_x1, yard_to_y(10),
+                              fill=self.endzone_colors[0], width=0)
+        self.create_rectangle(field_inner_x0, field_inner_y1,
+                              field_inner_x1, yard_to_y(110),
+                              fill=self.endzone_colors[1], width=0)
+
+        playing_y0 = field_inner_y0 + ez_height
+        playing_y1 = field_inner_y1 - ez_height
+        line_width = max(1, int(fw * 0.0025))
+
+        for yard in range(10, 111, 5):
+            yy = yard_to_y(yard)
+            lw = line_width * (2 if yard % 10 == 0 else 1)
+            self.create_line(field_inner_x0, yy, field_inner_x1, yy, fill=self.yard_line_color, width=lw)
+
+            if yard % 10 == 0:
+                if yard <= 50:
+                    label = str(yard - 10)
+                else:
+                    label = str(120 - yard - 10)
+                if label and label != "0":
+                    font_size = max(8, int(fw * 0.05))
+                    fnt = tkfont.Font(size=font_size, weight="bold")
+                    offset_x = fw * 0.12
+                    self.create_text(field_inner_x0 + offset_x, yy - font_size / 2,
+                                     text=label, fill=self.number_color, font=fnt, anchor="w")
+                    self.create_text(field_inner_x1 - offset_x, yy - font_size / 2,
+                                     text=label, fill=self.number_color, font=fnt, anchor="e")
+
+        hash_length = max(2, fw * 0.008)
+        left_hash_x = field_inner_x0 + (field_inner_x1 - field_inner_x0) * (5/16)
+        right_hash_x = field_inner_x0 + (field_inner_x1 - field_inner_x0) * (11/16)
+
+        for yard in range(10, 111):
+            yy = yard_to_y(yard)
+            if playing_y0 <= yy <= playing_y1:
+                self.create_line(left_hash_x - hash_length/2, yy, left_hash_x + hash_length/2, yy,
+                                 fill=self.hash_color, width=1)
+                self.create_line(right_hash_x - hash_length/2, yy, right_hash_x + hash_length/2, yy,
+                                 fill=self.hash_color, width=1)
+
+        ez_font_size = max(12, int(fw * 0.06))
+        ez_font = tkfont.Font(size=ez_font_size, weight="bold")
+        self.create_text((field_inner_x0 + field_inner_x1)/2,
+                         field_inner_y0 + ez_height/2,
+                         text="Player 1", fill="white", font=ez_font)
+        self.create_text((field_inner_x0 + field_inner_x1)/2,
+                         field_inner_y1 - ez_height/2,
+                         text="Player 2", fill="white", font=ez_font)
+
+        # ---- YELLOW CIRCLES + CONNECTING LINES ----
+
+        
+
+        
+        # Center of the field
+        mid_x = (field_inner_x0 + field_inner_x1) / 2
+        mid_y = yard_to_y(60)
+
+        circle_radius = min(fw, fh) * 0.1
+        spacing = circle_radius * 6
+
+        # Define the 6 positions
+        positions = [
+            (mid_x - spacing / 2, mid_y - spacing / 2),  # top-left
+            (mid_x + spacing / 2, mid_y - spacing / 2),  # top-right
+            (mid_x - spacing / 2, mid_y + spacing / 2),  # bottom-left
+            (mid_x + spacing / 2, mid_y + spacing / 2),  # bottom-right
+            (mid_x,                 mid_y - spacing * 1.3),  # above
+            (mid_x,                 mid_y + spacing * 1.3),  # below
+        ]
+
+            
+
+        # White lines list
+        lines = [[2, 1, "<= X,Z,H =>          <= X,Z,H =>"],
+                 [3, 0, "<= X,Y =>          <= X,Y =>"],
+                 [3, 5, "<== H ==>"],
+                 [2, 5, "S ==>"],
+                 [1, 4, "<== S"],
+                 [4, 0, "<== H ==>"],
+                 [3, 2, "<== sqrt(X)"],
+                 [1, 3, "sqrt(X) ==>"],
+                 [2, 0, "sqrt(X) ==>"],
+                 [0, 1, "sqrt(X) ==>"]]
+        
+        for line in lines:
+            start_idx, end_idx, label = line
+            x1, y1 = positions[start_idx]
+            x2, y2 = positions[end_idx]
+            self.create_line(x1, y1, x2, y2, fill="white", width=20)
+            mid_x = (x1 + x2) / 2
+            mid_y = (y1 + y2) / 2
+            angle = 0
+
+            if line == lines[0]:
+                # mid_x += circle_radius
+                # mid_y -= circle_radius
+                angle = 45
+            elif line == lines[1]:
+                # mid_x -= circle_radius
+                # mid_y -= circle_radius
+                angle = -45
+
+            elif line == lines[2]:
+                angle = 57
+            elif line == lines[3]:
+                angle = -57
+            elif line == lines[4]:
+                angle = -57
+            elif line == lines[5]:
+                angle = 57
+            
+
+            elif line == lines[7]:
+                angle = -90
+            elif line == lines[8]:
+                angle = 90
+
+
+            self.create_text(mid_x, mid_y, text=label, fill="Black", angle=angle,
+                             font=tkfont.Font(size=int(circle_radius * 0.35), weight="bold"))
+
+        # Labels corresponding to Qubit Touchdown states
+        labels = ["1", "i", "-i", "0", "-", "+"]
+
+        # Create circle markers and put them in the list
+        for (pos, label) in zip(positions, labels):
+            cx, cy = pos
+            marker = CircleMarker(cx, cy, circle_radius, label, canvas=self)
+            markers_list.append(marker)
+            marker.draw(marker.canvas)
+
+
+class RoundedButton(tk.Canvas):
+    """A rounded corner button that toggles color when clicked."""
+    def __init__(self, master, text, radius=25,
+                 bg="#666666", fg="#f5f5f5", active_bg="#a60000",
+                 font=("Helvetica", 18, "bold"), **kwargs):
+        super().__init__(master, highlightthickness=0, bg=master["bg"], **kwargs)
+        self.text = text
+        self.radius = radius
+        self.bg_color = bg
+        self.active_bg = active_bg
+        self.fg_color = fg
+        self.font = font
+        self.toggled = False
+        self.bind("<Button-1>", self._clicked)
+        self.draw_button()
+
+    def draw_button(self):
+        w, h = 110, 90
+        r = self.radius
+        self.configure(width=w, height=h)
+        color = self.active_bg if self.toggled else self.bg_color
+        self.delete("all")
+        self.create_round_rect(2, 2, w-2, h-2, r, fill=color, outline="")
+        self.create_text(w/2, h/2, text=self.text, fill=self.fg_color, font=self.font)
+
+    def create_round_rect(self, x1, y1, x2, y2, r=25, **kwargs):
+        points = [
+            x1+r, y1,
+            x2-r, y1,
+            x2, y1,
+            x2, y1+r,
+            x2, y2-r,
+            x2, y2,
+            x2-r, y2,
+            x1+r, y2,
+            x1, y2,
+            x1, y2-r,
+            x1, y1+r,
+            x1, y1
+        ]
+        return self.create_polygon(points, smooth=True, **kwargs)
+
+    def _clicked(self, event=None):
+        self.toggled = not self.toggled
+        self._reset_other_buttons()
+        self.draw_button()
+    
+    def _reset_other_buttons(self):
+        for widget in self.master.winfo_children():
+            if isinstance(widget, RoundedButton) and widget != self and widget.toggled:
+                widget.toggled = False
+                widget.draw_button()
+                break
+
+
+class PlayButton(RoundedButton):
+    """A specialized rounded button for 'Play' functionality."""
+    def __init__(self, master, id: Literal[1, 2], **kwargs):
+        super().__init__(master, text=f"Play{id}", radius=30,
+                         bg="#228B22", fg="white", active_bg="#32CD32",
+                         font=("Helvetica", 20, "bold"), **kwargs)
+        self.id = id
+    def _clicked(self, event=None):
+
+        def incriment():# incriment cubit state for testing purposes
+            current_index = gd.qubit_states.index(gd.current_qubit_state)
+            next_index = (current_index + 1) % len(gd.qubit_states)
+            next_state = gd.qubit_states[next_index]
+            set_qubit_state(next_state)
+
+        selected_card = None
+        for widget in self.master.winfo_children():
+            if isinstance(widget, RoundedButton) and widget.toggled:
+                selected_card = widget
+                break
+
+        
+        # Reset any toggled buttons in the parent frame
+        super()._reset_other_buttons()
+
+        if gd.player1_turn and self.id == 1:
+            # Player 1's turn logic
+            # relabel selected card button to show it's been played
+            if selected_card:
+                gd.player1.hand.remove(selected_card.text)
+                gd.player1.draw_card(gd.testing_cards)
+                selected_card.text = gd.player1.hand[-1] if gd.player1.hand else "Empty"
+                selected_card.draw_button()
+                incriment()
+                gd.player1_turn = False  # Switch turn to player 2
+
+        elif gd.player1_turn == False and self.id == 2:
+            # Player 2's turn logic
+            if selected_card:
+                gd.player2.hand.remove(selected_card.text)
+                gd.player2.draw_card(gd.testing_cards)
+                selected_card.text = gd.player2.hand[-1] if gd.player2.hand else "Empty"
+                selected_card.draw_button()
+                incriment()
+                gd.player1_turn = True  # Switch turn to player 1
+            
+
+        
+
+
+class CircleMarker:
+    def __init__(self, x, y, radius, label, canvas, color="#f2e200"):
+        self.x = x
+        self.y = y
+        self.radius = radius
+        self.label = label
+        self.color = color
+        self.canvas = canvas
+
+    def draw(self, canvas):
+        canvas.create_oval(self.x - self.radius, self.y - self.radius,
+                            self.x + self.radius, self.y + self.radius,
+                            fill=self.color, outline="white", width=2)
+        canvas.create_text(self.x, self.y, text=self.label, fill="black",
+                            font=tkfont.Font(size=int(self.radius * 1), weight="bold", slant="italic"))
+
+
+def set_qubit_state(state: Literal["0", "1", "+", "-", "i", "-i"]):
+    gd.current_qubit_state = state
+
+    # change the visual representation of the qubit state in the UI
+
+    # find the corresponding marker and highlight it
+    for marker in markers_list:
+        if marker.label == state:
+            # highlight this marker (e.g., change its color)
+            marker.color = "red"  # example highlight color
+            marker.draw(marker.canvas)  # redraw the marker to reflect the color change
+            pass
+        else:
+            # reset other markers to default color
+            marker.color = "#f2e200"  # default color
+            marker.draw(marker.canvas)  # redraw the marker to reflect the color change
+            pass
+   
+
+def main():
+    for i in range(5):
+        gd.player1.draw_card(gd.testing_cards)
+        gd.player2.draw_card(gd.testing_cards)
+    
+    root = tk.Tk()
+    root.resizable(False, False)
+    root.title("Qubit Touchdown")
+    root.configure(bg="#444444")
+    root.geometry("850x800")
+
+    left_frame = tk.Frame(root, bg="#444444")
+    left_frame.pack(side="left", fill="y", padx=3, pady=10)
+
+    right_frame = tk.Frame(root, bg="#444444")
+    right_frame.pack(side="right", fill="y", padx=3, pady=10)
+    
+    for lbl in gd.player1.hand:
+        btn_left = RoundedButton(left_frame, text=lbl)
+        btn_left.pack(pady=14)
+
+    for lbl in gd.player2.hand:
+        btn_right = RoundedButton(right_frame, text=lbl)
+        btn_right.pack(pady=14)
+    
+    btn_left = PlayButton(left_frame, 1)
+    btn_left.pack(pady=50)
+    btn_right = PlayButton(right_frame, 2)
+    btn_right.pack(pady=50)
+
+    field = FootballField(root, bg="gray10", highlightthickness=0)
+    field.pack(fill="both", expand=True, padx=2, pady=5)
+
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
