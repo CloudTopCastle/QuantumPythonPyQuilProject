@@ -3,6 +3,7 @@ from tkinter import font as tkfont
 import game_data as gd
 import game_logic as gl
 from typing import Literal
+import random
 
 markers_list = []
 canvas = None
@@ -311,6 +312,7 @@ class PlayButton(RoundedButton):
 
         # Player 1's turn logic
         if gd.player1_turn and self.id == 1:
+            print(f'gd.player1_turn: {gd.player1_turn}')
             if selected_card and selected_card.text != "Empty":
                 # run game logic to play the card
                 gl.run_game(gate)
@@ -324,6 +326,7 @@ class PlayButton(RoundedButton):
 
         # Player 2's turn logic
         elif gd.player1_turn == False and self.id == 2:
+            print(f'gd.player1_turn: {gd.player1_turn}')
             if selected_card and selected_card.text != "Empty":
                 # run game logic and play the card
                 gl.run_game(gate)
@@ -371,15 +374,22 @@ def set_qubit_state(state: Literal["|0>", "|1>", "|+>", "|->", "|i>", "|-i>"]):
 
 
 def main():
+    # Put ball into play
     ball_position, gd.ball_history = gl.put_ball_into_play(gd.turn_program)
     gd.ball_in_play = True
 
+    # Track qubit state
     gd.ball_state = ball_position
 
+    # Draw hands for players
     gd.cards = gl.shuffle_array(gd.cards)
     for i in range(5):
         gd.player1.draw_card()
         gd.player2.draw_card()
+
+    # Determine current player turn
+    gd.player1_turn = random.randint(0,1) == 0
+    print(f'Player 1\'s turn: {gd.player1_turn}')
     
     root = tk.Tk()
     root.resizable(False, False)

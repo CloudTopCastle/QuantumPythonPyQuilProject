@@ -196,6 +196,7 @@ def identify_ball_state(arg_program, arg_ro, arg_ball_history, shots=10):
 def run_game(gate):
         print()
 
+
         # Create a new program
         gd.turn_program = Program()
         gd.ro = gd.turn_program.declare('ro', 'BIT', 4)
@@ -273,10 +274,10 @@ def run_game(gate):
         if gd.ball_state == "|+>" or gd.ball_state == "|->":
             gd.ball_in_play = False
             gd.ball_history = []
-            if gd.ball_state == "|->":
+            if gd.ball_state == "|+>":
                 print("Player 1 score")
                 gd.player1.score += 1
-            if gd.ball_state == "|+>":
+            if gd.ball_state == "|->":
                 gd.player2.score += 1
                 print("Player 2 score")
             print("Kick off")
