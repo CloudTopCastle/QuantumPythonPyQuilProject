@@ -23,13 +23,8 @@ class Player:
             return None
     
 
+
 cards = [
-        "X", "Y", "Z", "I", "H", "S",  # Added one more S here
-        "Measure", "Measure", "Measure", "Measure"
-    ]
-
-
-cards_copy = [
         "X", "Y", "Z", "I", "H", "S", "sqrtX",
         "X", "Y", "Z", "I", "H", "S", "sqrtX",
         "X", "Y", "Z", "I", "H", "S", "sqrtX",
