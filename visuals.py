@@ -8,7 +8,6 @@ markers_list = []
 canvas = None
 
 
-
 class FootballField(tk.Canvas):
     def __init__(self, master, **kwargs):
         super().__init__(master, **kwargs)
@@ -126,11 +125,8 @@ class FootballField(tk.Canvas):
                          field_inner_y1 - ez_height/2,
                          text="Player 2", fill="white", font=ez_font)
 
+
         # ---- YELLOW CIRCLES + CONNECTING LINES ----
-
-        
-
-        
         # Center of the field
         mid_x = (field_inner_x0 + field_inner_x1) / 2
         mid_y = yard_to_y(60)
@@ -200,12 +196,12 @@ class FootballField(tk.Canvas):
                              font=tkfont.Font(size=int(circle_radius * 0.35), weight="bold"))
 
         # Labels corresponding to Qubit Touchdown states
-        labels = ["1", "i", "-i", "0", "-", "+"]
+        labels = ["|1>", "|i>", "|-i>", "|0>", "|->", "|+>"]
 
         # Create circle markers and put them in the list
         for (pos, label) in zip(positions, labels):
             cx, cy = pos
-            marker = CircleMarker(cx, cy, circle_radius, label, canvas=self)
+            marker = CircleMarker(cx, cy, circle_radius, label, canvas=self, color="red" if gd.ball_state == label else "#f2e200")
             markers_list.append(marker)
             marker.draw(marker.canvas)
 
@@ -274,12 +270,6 @@ class PlayButton(RoundedButton):
         self.id = id
 
     def _clicked(self, event=None):
-        def incriment():# incriment cubit state for testing purposes
-            current_index = gd.qubit_states.index(gd.current_qubit_state)
-            next_index = (current_index + 1) % len(gd.qubit_states)
-            next_state = gd.qubit_states[next_index]
-            set_qubit_state(next_state)
-
         # if every card in both hands are emtpy, print game over and return
         if all(card == "Empty" for card in gd.player1.hand) and all(card == "Empty" for card in gd.player2.hand):
             print("Game Over")
@@ -292,7 +282,7 @@ class PlayButton(RoundedButton):
             field.create_rectangle(mid_x - rect_width/2, mid_y - rect_height/2,
                                    mid_x + rect_width/2, mid_y + rect_height/2,
                                    fill="black", outline="white", width=4)
-            field.create_text(mid_x, mid_y, text="Game Over", fill="white",
+            field.create_text(mid_x, mid_y - 20, text="Game Over", fill="white",
                               font=tkfont.Font(size=32, weight="bold"))
             
             # write the scores below the game over text
@@ -308,9 +298,12 @@ class PlayButton(RoundedButton):
                 selected_card = widget
                 break
 
+        # get gate
+        gate = selected_card.text if selected_card else None
+            
 
-        # translate the selected card to quantum gate and apply to qubit state
-        gl.apply_gate_to_qubit(gd.current_qubit_state, selected_card.text if selected_card else None)
+        # update visuals accordingly
+
 
 
         # Reset any toggled buttons in the parent frame
@@ -319,32 +312,39 @@ class PlayButton(RoundedButton):
         # Player 1's turn logic
         if gd.player1_turn and self.id == 1:
             if selected_card and selected_card.text != "Empty":
+                # run game logic to play the card
+                gl.run_game(gate)
+                #update visuals
+                set_qubit_state(gd.ball_state)
                 gd.player1.hand.remove(selected_card.text)
                 gd.player1.draw_card()
                 selected_card.text = gd.player1.hand[-1] if gd.player1.hand else "Empty"
                 selected_card.draw_button()
-                incriment()
                 gd.player1_turn = False  # Switch turn to player 2
 
         # Player 2's turn logic
         elif gd.player1_turn == False and self.id == 2:
             if selected_card and selected_card.text != "Empty":
+                # run game logic and play the card
+                gl.run_game(gate)
+                # update visuals
+                set_qubit_state(gd.ball_state)
                 gd.player2.hand.remove(selected_card.text)
                 gd.player2.draw_card()
                 selected_card.text = gd.player2.hand[-1] if gd.player2.hand else "Empty"
                 selected_card.draw_button()
-                incriment()
                 gd.player1_turn = True  # Switch turn to player 1
             
 
 class CircleMarker:
-    def __init__(self, x, y, radius, label, canvas, color="#f2e200"):
+    def __init__(self, x, y, radius, state, canvas, color="#f2e200"):
         self.x = x
         self.y = y
         self.radius = radius
-        self.label = label
+        self.label = state[1:-1]
         self.color = color
         self.canvas = canvas
+        self.state = state
 
     def draw(self, canvas):
         canvas.create_oval(self.x - self.radius, self.y - self.radius,
@@ -354,14 +354,10 @@ class CircleMarker:
                             font=tkfont.Font(size=int(self.radius * 1), weight="bold", slant="italic"))
 
 
-def set_qubit_state(state: Literal["0", "1", "+", "-", "i", "-i"]):
-    state = gl.identify_ball_state()[1]
-    
-    # integrate quantum logic here...
-
+def set_qubit_state(state: Literal["|0>", "|1>", "|+>", "|->", "|i>", "|-i>"]):
     # find the corresponding marker and highlight it
     for marker in markers_list:
-        if marker.label == state:
+        if marker.state == state:
             # highlight this marker (e.g., change its color)
             marker.color = "red"  # example highlight color
             marker.draw(marker.canvas)  # redraw the marker to reflect the color change
@@ -373,7 +369,14 @@ def set_qubit_state(state: Literal["0", "1", "+", "-", "i", "-i"]):
             pass
    
 
+
 def main():
+    ball_position, gd.ball_history = gl.put_ball_into_play(gd.turn_program)
+    gd.ball_in_play = True
+
+    gd.ball_state = ball_position
+
+    gd.cards = gl.shuffle_array(gd.cards)
     for i in range(5):
         gd.player1.draw_card()
         gd.player2.draw_card()
@@ -406,6 +409,9 @@ def main():
 
     field = FootballField(root, bg="gray10", highlightthickness=0)
     field.pack(fill="both", expand=True, padx=2, pady=5)
+    
+    # create a round button to begin the game in the middle of the football field
+
 
     root.mainloop()
 
