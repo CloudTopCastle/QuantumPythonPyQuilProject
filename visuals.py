@@ -4,8 +4,10 @@ import game_data as gd
 import game_logic as gl
 from typing import Literal
 import random
+import time
 
 markers_list = []
+turn_markers = []
 canvas = None
 
 
@@ -22,7 +24,6 @@ class FootballField(tk.Canvas):
         self.yard_line_color = "white"
         self.endzone_colors = ("#0039a6", "#a60000")
         self.number_color = "white"
-
         self.bind("<Configure>", self.on_resize)
         self.draw_field(self.winfo_reqwidth() or 600, self.winfo_reqheight() or 800)
 
@@ -127,6 +128,42 @@ class FootballField(tk.Canvas):
                          text="Player 2", fill="white", font=ez_font)
 
 
+
+        # Makeshift Scoreboard
+        self.text_p1 = self.create_text( field_inner_x0 - fw * 0.21, ((field_inner_y0 + field_inner_y1) / 2) - 40,
+            text=str("Player 1"),
+            fill="white",
+            font=tkfont.Font(size=int(fw * 0.06), weight="bold"))
+        
+        self.score_text_p1 = self.create_text( field_inner_x0 - fw * 0.21, (field_inner_y0 + field_inner_y1) / 2,
+            text=str(gd.player1.score),
+            fill="white",
+            font=tkfont.Font(size=int(fw * 0.08), weight="bold"))
+        
+
+        self.text_p2 = self.create_text( field_inner_x1 + fw * 0.21, ((field_inner_y0 + field_inner_y1) / 2) - 40,
+            text=str("Player 2"),
+            fill="white",
+            font=tkfont.Font(size=int(fw * 0.06), weight="bold"))
+        
+        self.score_text_p2 = self.create_text( field_inner_x1 + fw * 0.21, (field_inner_y0 + field_inner_y1) / 2,
+            text=str(gd.player1.score),
+            fill="white",
+            font=tkfont.Font(size=int(fw * 0.08), weight="bold"))
+        
+
+
+
+        # turn markers
+        p1m = TurnMarker(70, 295, 17, "Your turn!", self)
+        p2m = TurnMarker(543, 295, 17, "Your turn!", self)
+        p1m.draw(gd.player1_turn)
+        p2m.draw((not gd.player1_turn))
+        turn_markers.append(p1m)
+        turn_markers.append(p2m)
+        
+
+
         # ---- YELLOW CIRCLES + CONNECTING LINES ----
         # Center of the field
         mid_x = (field_inner_x0 + field_inner_x1) / 2
@@ -223,14 +260,14 @@ class RoundedButton(tk.Canvas):
         self.bind("<Button-1>", self._clicked)
         self.draw_button()
 
-    def draw_button(self):
+    def draw_button(self, enabled=True):
         w, h = 110, 90
         r = self.radius
         self.configure(width=w, height=h)
         color = self.active_bg if self.toggled else self.bg_color
         self.delete("all")
         self.create_round_rect(2, 2, w-2, h-2, r, fill=color, outline="")
-        self.create_text(w/2, h/2, text=self.text, fill=self.fg_color, font=self.font)
+        self.create_text(w/2, h/2, text=self.text, fill=self.fg_color if enabled else color, font=self.font)
 
     def create_round_rect(self, x1, y1, x2, y2, r=25, **kwargs):
         points = [
@@ -253,6 +290,9 @@ class RoundedButton(tk.Canvas):
         self.toggled = not self.toggled
         self._reset_other_buttons()
         self.draw_button()
+
+    def _disabled(self, arg):
+        pass
     
     def _reset_other_buttons(self):
         for widget in self.master.winfo_children():
@@ -301,43 +341,57 @@ class PlayButton(RoundedButton):
 
         # get gate
         gate = selected_card.text if selected_card else None
-            
-
-        # update visuals accordingly
-
-
 
         # Reset any toggled buttons in the parent frame
         super()._reset_other_buttons()
 
         # Player 1's turn logic
         if gd.player1_turn and self.id == 1:
-            print(f'gd.player1_turn: {gd.player1_turn}')
+            enable_buttons(1)
             if selected_card and selected_card.text != "Empty":
-                # run game logic to play the card
-                gl.run_game(gate)
-                #update visuals
-                set_qubit_state(gd.ball_state)
+                # update player 1's hand
                 gd.player1.hand.remove(selected_card.text)
                 gd.player1.draw_card()
                 selected_card.text = gd.player1.hand[-1] if gd.player1.hand else "Empty"
                 selected_card.draw_button()
-                gd.player1_turn = False  # Switch turn to player 2
+
+                # disable player 1's buttons and enable player 2's
+                disable_buttons(1)
+
+                # run game logic to play the card
+                gl.run_game(gate)
+
+                #update visuals
+                set_qubit_state(gd.ball_state)
+
+                # Switch turn to player 2
+                gd.player1_turn = False  
+                draw_turn_markers()
+
 
         # Player 2's turn logic
         elif gd.player1_turn == False and self.id == 2:
-            print(f'gd.player1_turn: {gd.player1_turn}')
+            enable_buttons(2)
             if selected_card and selected_card.text != "Empty":
-                # run game logic and play the card
-                gl.run_game(gate)
-                # update visuals
-                set_qubit_state(gd.ball_state)
+                # update player 2's hand with a new card
                 gd.player2.hand.remove(selected_card.text)
                 gd.player2.draw_card()
                 selected_card.text = gd.player2.hand[-1] if gd.player2.hand else "Empty"
                 selected_card.draw_button()
-                gd.player1_turn = True  # Switch turn to player 1
-            
+
+                # disable player 2's buttons and enable player1's
+                disable_buttons(2)
+
+                # run game logic and play the card
+                gl.run_game(gate)
+
+                # update visuals
+                set_qubit_state(gd.ball_state)
+
+                # Switch turn to player 1
+                gd.player1_turn = True 
+                draw_turn_markers()
+           
 
 class CircleMarker:
     def __init__(self, x, y, radius, state, canvas, color="#f2e200"):
@@ -357,6 +411,19 @@ class CircleMarker:
                             font=tkfont.Font(size=int(self.radius * 1), weight="bold", slant="italic"))
 
 
+class TurnMarker:
+    def __init__(self, x, y, size, text, canvas):
+        self.x = x
+        self.y = y
+        self.size = size
+        self.canvas = canvas
+        self.text = text
+
+    def draw(self, enabled=True):
+        self.canvas.create_text(self.x, self.y, text=self.text, fill="red" if enabled else "gray10",
+                            font=tkfont.Font(size=self.size))
+
+
 def set_qubit_state(state: Literal["|0>", "|1>", "|+>", "|->", "|i>", "|-i>"]):
     # find the corresponding marker and highlight it
     for marker in markers_list:
@@ -371,6 +438,38 @@ def set_qubit_state(state: Literal["|0>", "|1>", "|+>", "|->", "|i>", "|-i>"]):
             marker.draw(marker.canvas)  # redraw the marker to reflect the color change
             pass
    
+
+def disable_buttons(player: Literal[1, 2]):
+    if player == 1:
+        # disable player 1's buttons 
+        for button in gd.player1_buttons:
+            button.bind("<Button-1>", button._disabled)
+            button.draw_button(enabled=False)
+
+    if player == 2:
+        # disable player 2's buttons
+        for button in gd.player2_buttons:
+            button.bind("<Button-1>", button._disabled)
+            button.draw_button(enabled=False)
+
+
+def enable_buttons(player: Literal[1, 2]):
+    if player == 1:
+        # enable player 1's buttons
+        for button in gd.player1_buttons:
+            button.bind("<Button-1>", button._clicked)
+            button.draw_button(enabled=True)
+
+    if player == 2:
+        # enable player 2's buttons
+        for button in gd.player2_buttons:
+            button.bind("<Button-1>", button._clicked)
+            button.draw_button(enabled=True)
+
+
+def draw_turn_markers():
+    turn_markers[0].draw(gd.player1_turn)
+    turn_markers[1].draw((not gd.player1_turn))
 
 
 def main():
@@ -405,10 +504,12 @@ def main():
     
     for lbl in gd.player1.hand:
         btn_left = RoundedButton(left_frame, text=lbl)
+        gd.player1_buttons.append(btn_left)
         btn_left.pack(pady=14)
 
     for lbl in gd.player2.hand:
         btn_right = RoundedButton(right_frame, text=lbl)
+        gd.player2_buttons.append(btn_right)
         btn_right.pack(pady=14)
     
     btn_left = PlayButton(left_frame, 1)
@@ -419,9 +520,11 @@ def main():
 
     field = FootballField(root, bg="gray10", highlightthickness=0)
     field.pack(fill="both", expand=True, padx=2, pady=5)
-    
-    # create a round button to begin the game in the middle of the football field
 
+    gd.field = field
+    
+    disable_buttons(1)
+    disable_buttons(2)
 
     root.mainloop()
 
