@@ -4,10 +4,11 @@ import game_data as gd
 import game_logic as gl
 from typing import Literal
 import random
-import time
+
 
 markers_list = []
 turn_markers = []
+score_board = []
 canvas = None
 
 
@@ -31,6 +32,10 @@ class FootballField(tk.Canvas):
         self.delete("all")
         global markers_list
         markers_list = []  # Clear existing markers on resize
+        global turn_markers
+        turn_markers = []  # Clear existing markers on resize
+        global score_board
+        score_board = []  # Clear existing markers on resize
         self.draw_field(event.width, event.height)
 
     def draw_field(self, width, height):
@@ -135,10 +140,8 @@ class FootballField(tk.Canvas):
             fill="white",
             font=tkfont.Font(size=int(fw * 0.06), weight="bold"))
         
-        self.score_text_p1 = self.create_text( field_inner_x0 - fw * 0.21, (field_inner_y0 + field_inner_y1) / 2,
-            text=str(gd.player1.score),
-            fill="white",
-            font=tkfont.Font(size=int(fw * 0.08), weight="bold"))
+        p1s = ScoreBoardMarker(field_inner_x0 - fw * 0.21, (field_inner_y0 + field_inner_y1) / 2, int(fw * 0.08), str(gd.player1.score), self)
+        score_board.append(p1s)
         
 
         self.text_p2 = self.create_text( field_inner_x1 + fw * 0.21, ((field_inner_y0 + field_inner_y1) / 2) - 40,
@@ -146,10 +149,8 @@ class FootballField(tk.Canvas):
             fill="white",
             font=tkfont.Font(size=int(fw * 0.06), weight="bold"))
         
-        self.score_text_p2 = self.create_text( field_inner_x1 + fw * 0.21, (field_inner_y0 + field_inner_y1) / 2,
-            text=str(gd.player1.score),
-            fill="white",
-            font=tkfont.Font(size=int(fw * 0.08), weight="bold"))
+        p2s = ScoreBoardMarker(field_inner_x1 + fw * 0.21, (field_inner_y0 + field_inner_y1) / 2, int(fw * 0.08), str(gd.player2.score), self)
+        score_board.append(p2s)
         
 
 
@@ -391,7 +392,9 @@ class PlayButton(RoundedButton):
                 # Switch turn to player 1
                 gd.player1_turn = True 
                 draw_turn_markers()
-           
+        
+        update_scores()
+
 
 class CircleMarker:
     def __init__(self, x, y, radius, state, canvas, color="#f2e200"):
@@ -420,7 +423,26 @@ class TurnMarker:
         self.text = text
 
     def draw(self, enabled=True):
+        self.canvas.create_rectangle((self.x - (self.size * 3.5)), (self.y - self.size), 
+                                     (self.x + (self.size * 3.5)), (self.y + self.size), 
+                                     fill="gray10", width=0)
         self.canvas.create_text(self.x, self.y, text=self.text, fill="red" if enabled else "gray10",
+                            font=tkfont.Font(size=self.size))
+
+
+class ScoreBoardMarker:
+    def __init__(self, x, y, size, text, canvas):
+        self.x = x
+        self.y = y
+        self.size = size
+        self.canvas = canvas
+        self.text = text
+
+    def draw(self, text="0"):
+        self.canvas.create_rectangle((self.x - self.size), (self.y - self.size), 
+                                     (self.x + self.size), (self.y + self.size), 
+                                     fill="gray10", width=0)
+        self.canvas.create_text(self.x, self.y, text=text, fill="white",
                             font=tkfont.Font(size=self.size))
 
 
@@ -470,6 +492,11 @@ def enable_buttons(player: Literal[1, 2]):
 def draw_turn_markers():
     turn_markers[0].draw(gd.player1_turn)
     turn_markers[1].draw((not gd.player1_turn))
+
+
+def update_scores():
+    score_board[0].draw(gd.player1.score)
+    score_board[1].draw(gd.player2.score)
 
 
 def main():
