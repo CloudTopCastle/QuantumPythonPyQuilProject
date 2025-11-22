@@ -35,10 +35,18 @@ cards = [
         "Measure", "Measure", "Measure", "Measure"
     ]
 
+field = None
+
 player1 = Player(1)
 player2 = Player(2)
-player1_turn = True  # True if it's player 1's turn, False for player 2
 
+player1_turn = True  # True if it's player 1's turn, False for player 2
+turn_marker = None
+player1_turn_marker = None
+player2_turn_marker = None
+
+player1_buttons = []
+player2_buttons = []
 
 qvm = get_qc('4q-qvm')
 ball_history = []
